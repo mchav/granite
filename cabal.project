@@ -1,4 +1,8 @@
 packages: ./
 
 tests: True
-documentation: True
+documentation: False
+semaphore: True
+
+package granite
+  ghc-options: +RTS -A64m -n2m -RTS

@@ -1,5 +1,10 @@
 # Revision history for granite
 
+## 0.7.4.1 -- 2026-12-10
+* `Granite.Figure`: compose whole charts into one figure. ``a `beside` b`` puts charts side by side, ``a `above` b`` stacks them, `hconcat` / `vconcat` take lists, and `renderFigureSvg` / `renderFigureTerminal` draw the result.
+* `Mark` gains an `MTranslate` constructor that shifts a group of marks. Code that pattern-matches exhaustively on `Mark` needs a new case.
+* Improve parallel compile times by splitting `Granite` and `Granite.Svg` into smaller internal modules, decoupling them from `Granite.Render.Pipeline`, and disabling optimization on `Granite.Spec`.
+
 ## 0.7.4.0 -- 2026-07-01
 * Fix exponentiation to work with MicroHs
 * Add gauss bell plus standard deviation charts

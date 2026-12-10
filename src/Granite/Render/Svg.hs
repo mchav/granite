@@ -242,6 +242,12 @@ renderMark m = case m of
          in svgPath d fill (strokeAttrs sty)
     MGroup ms ->
         "<g>" <> T.concat (map renderMark ms) <> "</g>\n"
+    MTranslate dx dy ms ->
+        "<g"
+            <> attr "transform" ("translate(" <> showD dx <> "," <> showD dy <> ")")
+            <> ">\n"
+            <> T.concat (map renderMark ms)
+            <> "</g>\n"
 
 anchorText :: TextAnchor -> Text
 anchorText AnchorStart = "start"

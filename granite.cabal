@@ -1,6 +1,6 @@
 cabal-version:      3.0
 name:               granite
-version:            0.7.4.0
+version:            0.7.4.1
 synopsis:           Easy terminal plotting.
 description:        A terminal plotting library for quick and easy visualisation.
 license:            MIT
@@ -48,6 +48,7 @@ library
                       Granite.Chart,
                       Granite.Color,
                       Granite.Data.Frame,
+                      Granite.Figure,
                       Granite.Flame,
                       Granite.Format,
                       Granite.Position,
@@ -62,6 +63,14 @@ library
                       Granite.String,
                       Granite.Svg
     other-modules:    Granite.Internal.LegacyChart,
+                      Granite.Internal.Svg.Basic,
+                      Granite.Internal.Svg.Charts,
+                      Granite.Internal.Svg.Common,
+                      Granite.Internal.Terminal.Basic,
+                      Granite.Internal.Terminal.Charts,
+                      Granite.Internal.Terminal.Common,
+                      Granite.Internal.Terminal.Gauss,
+                      Granite.Internal.Types,
                       Granite.Internal.Util
     build-depends:
         base >=4 && <5,
@@ -85,6 +94,7 @@ test-suite granite-test
     main-is: Spec.hs
 
     other-modules:
+        FigureSpec
         FlameSpec
         Golden
         GoldenSpec

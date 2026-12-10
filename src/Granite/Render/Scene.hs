@@ -72,7 +72,8 @@ defaultTextStyle = TextStyle Default 11 AnchorStart 0 Nothing
 in radians CCW from +x. 'MPolygon' is a closed filled polyline.
 'MAxisLine' is an axis-aligned 1-px line that the terminal backend
 writes as box-drawing chars (@│@ / @─@ / @┼@) for crisp axes;
-everything else is rasterised through Braille.
+everything else is rasterised through Braille. 'MTranslate' shifts its
+children by @(dx, dy)@, which is how whole charts are placed in a figure.
 -}
 data Mark
     = MCircle !Point !Double !Style
@@ -84,6 +85,7 @@ data Mark
     | MArc !Point !Double !Double !Double !Style
     | MAxisLine !Point !Point !Style
     | MGroup ![Mark]
+    | MTranslate !Double !Double ![Mark]
     deriving (Eq, Show)
 
 data Scene = Scene

@@ -162,6 +162,26 @@ drawMark wChars hChars (grid, canvas) mark = case mark of
     MPath _ _ -> (grid, canvas)
     MGroup ms ->
         List.foldl' (drawMark wChars hChars) (grid, canvas) ms
+    MTranslate dx dy ms ->
+        List.foldl' (drawMark wChars hChars) (grid, canvas) (map (shiftMark dx dy) ms)
+
+{- | Move a mark by @(dx, dy)@. Paths stay put: their geometry is opaque text,
+and this backend does not draw them anyway.
+-}
+shiftMark :: Double -> Double -> Mark -> Mark
+shiftMark dx dy mark = case mark of
+    MCircle p r sty -> MCircle (sp p) r sty
+    MRect (Rect x y w h) sty -> MRect (Rect (x + dx) (y + dy) w h) sty
+    MPolyline ps sty -> MPolyline (map sp ps) sty
+    MPolygon ps sty -> MPolygon (map sp ps) sty
+    MPath d sty -> MPath d sty
+    MText p t ts -> MText (sp p) t ts
+    MArc p r a0 a1 sty -> MArc (sp p) r a0 a1 sty
+    MAxisLine p q sty -> MAxisLine (sp p) (sp q) sty
+    MGroup ms -> MGroup (map (shiftMark dx dy) ms)
+    MTranslate dx' dy' ms -> MTranslate (dx + dx') (dy + dy') ms
+  where
+    sp (Point x y) = Point (x + dx) (y + dy)
 
 placeChars ::
     [[(Char, Maybe Color)]] ->
