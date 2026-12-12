@@ -6,16 +6,16 @@ A walk through every chart granite can produce, as runnable code cells.
 Each cell prints its chart as SVG; the rendered output is shown beneath it.
 
 > This is the **base** version of the tutorial and the source of truth. It is a
-> [scripths](https://github.com/mchav/scripths) notebook: each Haskell cell is
+> [sabela](https://github.com/datahaskell/sabela) notebook: each Haskell cell is
 > evaluated in order and its captured output (the SVG) is inlined beneath the
 > fence. Edit this file, then regenerate the rendered companion `docs/tutorial.md`:
 >
 > ```sh
-> scripths -o docs/tutorial.md docs/base/tutorial.md
+> sabela -o docs/tutorial.md docs/base/tutorial.md
 > ```
 >
 > Run it from inside the granite repo so the cells build against the local working
-> tree (scripths auto-detects the enclosing `granite` package). Do not edit
+> tree (sabela auto-detects the enclosing `granite` package). Do not edit
 > `docs/tutorial.md` by hand.
 
 ## Contents
@@ -73,42 +73,54 @@ primitive marks, then either backend (`renderChartTerminal` or
 `renderChartSvg`) emits text or SVG.
 
 ---
+## Common code
 
-## Scatter
-
-A scatter plot: one circle per row at `(aesX, aesY)`.
+Code used in all examples:
 
 ```haskell
 -- cabal: build-depends: granite, text
 -- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
+
+{-# LANGUAGE OverloadedStrings #-}
+import qualified Data.Text as Text
 import Granite.Data.Frame
 import Granite.Render.Pipeline (renderChartSvg)
 import Granite.Spec
 
-xs = [0, 1, 2, 3, 4] :: [Double]
-ys = [0, 1, 4, 9, 16] :: [Double]
-df = fromColumns [("x", ColNum xs), ("y", ColNum ys)]
-layer =
-    (defLayer GeomPoint)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                }
-        }
-chart =
+-- A tiny helper so each cell below ends with one tidy call.
+draw :: Chart -> IO ()
+draw chart = displaySvg (Text.unpack (renderChartSvg chart))
+```
+
+## Scatter
+A scatter plot: one circle per row at `(aesX, aesY)`.
+
+```haskell
+scatter = 
+  let
+    xs = [0, 1, 2, 3, 4] :: [Double]
+    ys = [0, 1, 4, 9, 16] :: [Double]
+    df = fromColumns [("x", ColNum xs), ("y", ColNum ys)]
+    layer =
+        (defLayer GeomPoint)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
         , chartTitle = Just "y = x^2"
         , chartSize = SizeChars 40 14
         }
-
-Text.IO.putStrLn (renderChartSvg chart)
+  
+draw scatter
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 224" width="400" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="280" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -141,37 +153,32 @@ palette colour, with a matching legend entry. (Categorical colour is honoured
 for `GeomPoint`; a numeric colour column keeps a single colour.)
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = [1, 2, 3, 4, 5, 6, 7, 8, 9] :: [Double]
-ys = [2, 3, 5, 4, 6, 8, 7, 9, 11] :: [Double]
-groups =
-    [ "control", "control", "control"
-    , "treated", "treated", "treated"
-    , "boosted", "boosted", "boosted"
-    ]
-df =
-    fromColumns
-        [ ("x", ColNum xs)
-        , ("y", ColNum ys)
-        , ("group", ColCat groups)
+colScatter = 
+  let
+    xs = [1, 2, 3, 4, 5, 6, 7, 8, 9] :: [Double]
+    ys = [2, 3, 5, 4, 6, 8, 7, 9, 11] :: [Double]
+    groups =
+        [ "control", "control", "control"
+        , "treated", "treated", "treated"
+        , "boosted", "boosted", "boosted"
         ]
-layer =
-    (defLayer GeomPoint)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                , aesColor = Just (ColumnRef "group")
-                }
-        , layerAesDef = emptyAesDefaults { defSize = Just 5 }
-        }
-chart =
+    df =
+        fromColumns
+            [ ("x", ColNum xs)
+            , ("y", ColNum ys)
+            , ("group", ColCat groups)
+            ]
+    layer =
+        (defLayer GeomPoint)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    , aesColor = Just (ColumnRef "group")
+                    }
+            , layerAesDef = emptyAesDefaults { defSize = Just 5 }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -179,10 +186,10 @@ chart =
         , chartSize = SizeChars 44 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw colScatter
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 256" width="440" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="228.20" x2="320" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -221,25 +228,20 @@ Text.IO.putStrLn (renderChartSvg chart)
 A line chart: points are sorted by X, then connected with a polyline.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = [0, 0.5 .. 6.0] :: [Double]
-ys = map sin xs
-df = fromColumns [("x", ColNum xs), ("y", ColNum ys)]
-layer =
-    (defLayer GeomLine)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                }
-        }
-chart =
+line = 
+  let
+    xs = [0, 0.5 .. 6.0] :: [Double]
+    ys = map sin xs
+    df = fromColumns [("x", ColNum xs), ("y", ColNum ys)]
+    layer =
+        (defLayer GeomLine)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    }
+           }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -247,10 +249,10 @@ chart =
         , chartSize = SizeChars 50 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw line
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 224" width="500" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="380" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -277,26 +279,21 @@ Text.IO.putStrLn (renderChartSvg chart)
 > `StatIdentity` (the ggplot `stat="identity"` convention).
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = ["A", "B", "C", "D"]
-ys = [12, 7, 18, 9] :: [Double]
-df = fromColumns [("x", ColCat xs), ("y", ColNum ys)]
-layer =
-    (defLayer GeomBar)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                }
-        , layerStat = StatIdentity
-        }
-chart =
+vertBar = 
+  let
+    xs = ["A", "B", "C", "D"]
+    ys = [12, 7, 18, 9] :: [Double]
+    df = fromColumns [("x", ColCat xs), ("y", ColNum ys)]
+    layer =
+        (defLayer GeomBar)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    }
+            , layerStat = StatIdentity
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -304,10 +301,10 @@ chart =
         , chartSize = SizeChars 40 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw vertBar
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 224" width="400" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="280" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -344,19 +341,21 @@ import Granite.Data.Frame
 import Granite.Render.Pipeline (renderChartSvg)
 import Granite.Spec
 
-xs = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]
-ys = [82, 67, 45, 33, 21] :: [Double]
-df = fromColumns [("item", ColCat xs), ("value", ColNum ys)]
-layer =
-    (defLayer GeomBar)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "item")
-                , aesY = Just (ColumnRef "value")
-                }
-        , layerStat = StatIdentity
-        }
-chart =
+horizBar =
+  let
+    xs = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]
+    ys = [82, 67, 45, 33, 21] :: [Double]
+    df = fromColumns [("item", ColCat xs), ("value", ColNum ys)]
+    layer =
+        (defLayer GeomBar)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "item")
+                    , aesY = Just (ColumnRef "value")
+                    }
+            , layerStat = StatIdentity
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -365,10 +364,10 @@ chart =
         , chartSize = SizeChars 60 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw horizBar
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 256" width="600" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="58.20" y1="228.20" x2="480.00" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -405,35 +404,30 @@ edge of each rect.
 > single color; per-segment coloring needs Phase 9 work.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-quarters = concat [replicate 3 q | q <- ["Q1", "Q2", "Q3", "Q4"]]
-products = take 12 (cycle ["Widgets", "Gadgets", "Gizmos"])
-sales = [12, 8, 4, 15, 10, 6, 18, 12, 8, 22, 14, 10] :: [Double]
-df =
-    fromColumns
-        [ ("quarter", ColCat quarters)
-        , ("product", ColCat products)
-        , ("sales",   ColNum sales)
-        ]
-layer =
-    (defLayer GeomBar)
-        { layerMapping =
-            emptyMapping
-                { aesX     = Just (ColumnRef "quarter")
-                , aesY     = Just (ColumnRef "sales")
-                , aesGroup = Just (ColumnRef "product")
-                , aesFill  = Just (ColumnRef "product")
-                }
-        , layerStat     = StatIdentity
-        , layerPosition = PosStack
-        }
-chart =
+stackedBar =
+  let
+    quarters = concat [replicate 3 q | q <- ["Q1", "Q2", "Q3", "Q4"]]
+    products = take 12 (cycle ["Widgets", "Gadgets", "Gizmos"])
+    sales = [12, 8, 4, 15, 10, 6, 18, 12, 8, 22, 14, 10] :: [Double]
+    df =
+        fromColumns
+            [ ("quarter", ColCat quarters)
+            , ("product", ColCat products)
+            , ("sales",   ColNum sales)
+            ]
+    layer =
+        (defLayer GeomBar)
+            { layerMapping =
+                emptyMapping
+                    { aesX     = Just (ColumnRef "quarter")
+                    , aesY     = Just (ColumnRef "sales")
+                    , aesGroup = Just (ColumnRef "product")
+                    , aesFill  = Just (ColumnRef "product")
+                    }
+            , layerStat     = StatIdentity
+            , layerPosition = PosStack
+            }
+  in            
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -441,10 +435,10 @@ chart =
         , chartSize = SizeChars 60 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw stackedBar
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 256" width="600" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="228.20" x2="480" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -484,35 +478,30 @@ Text.IO.putStrLn (renderChartSvg chart)
 Same data, swap `PosStack` for `PosDodge` to place groups side-by-side.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-quarters = concat [replicate 3 q | q <- ["Q1", "Q2", "Q3", "Q4"]]
-products = take 12 (cycle ["Widgets", "Gadgets", "Gizmos"])
-sales = [12, 8, 4, 15, 10, 6, 18, 12, 8, 22, 14, 10] :: [Double]
-df =
-    fromColumns
-        [ ("quarter", ColCat quarters)
-        , ("product", ColCat products)
-        , ("sales",   ColNum sales)
-        ]
-layer =
-    (defLayer GeomBar)
-        { layerMapping =
-            emptyMapping
-                { aesX     = Just (ColumnRef "quarter")
-                , aesY     = Just (ColumnRef "sales")
-                , aesGroup = Just (ColumnRef "product")
-                , aesFill  = Just (ColumnRef "product")
+groupedBar = 
+  let
+    quarters = concat [replicate 3 q | q <- ["Q1", "Q2", "Q3", "Q4"]]
+    products = take 12 (cycle ["Widgets", "Gadgets", "Gizmos"])
+    sales = [12, 8, 4, 15, 10, 6, 18, 12, 8, 22, 14, 10] :: [Double]
+    df =
+        fromColumns
+            [ ("quarter", ColCat quarters)
+            , ("product", ColCat products)
+            , ("sales",   ColNum sales)
+            ]
+    layer =
+        (defLayer GeomBar)
+            { layerMapping =
+                emptyMapping
+                    { aesX     = Just (ColumnRef "quarter")
+                    , aesY     = Just (ColumnRef "sales")
+                    , aesGroup = Just (ColumnRef "product")
+                    , aesFill  = Just (ColumnRef "product")
                 }
-        , layerStat     = StatIdentity
-        , layerPosition = PosDodge 0.25
-        }
-chart =
+            , layerStat     = StatIdentity
+            , layerPosition = PosDodge 0.25
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -520,10 +509,10 @@ chart =
         , chartSize = SizeChars 60 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw groupedBar
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 256" width="600" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="228.20" x2="480" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -564,23 +553,18 @@ Text.IO.putStrLn (renderChartSvg chart)
 one wedge per row.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-df =
-    fromColumns
-        [ ("slice", ColCat ["A", "B", "C", "D"])
-        , ("value", ColNum [40, 25, 20, 15])
-        ]
-layer =
-    (defLayer GeomArc)
-        { layerMapping = emptyMapping{ aesY = Just (ColumnRef "value") }
-        }
-chart =
+pie = 
+  let
+    df =
+        fromColumns
+            [ ("slice", ColCat ["A", "B", "C", "D"])
+            , ("value", ColNum [40, 25, 20, 15])
+            ]
+    layer =
+        (defLayer GeomArc)
+            { layerMapping = emptyMapping{ aesY = Just (ColumnRef "value") }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -588,10 +572,10 @@ chart =
         , chartSize = SizeChars 30 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw pie
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 256" width="300" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="228.20" x2="180" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -619,32 +603,27 @@ Text.IO.putStrLn (renderChartSvg chart)
 the curve" feel, set `ymin = 0`.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = [0..12] :: [Double]
-ymax = [sin (x/2) + 2 | x <- xs]
-zeros = replicate (length xs) 0 :: [Double]
-df =
-    fromColumns
-        [ ("x",    ColNum xs)
-        , ("ymin", ColNum zeros)
-        , ("ymax", ColNum ymax)
-        ]
-layer =
-    (defLayer GeomRibbon)
-        { layerMapping =
-            emptyMapping
-                { aesX    = Just (ColumnRef "x")
-                , aesYmin = Just (ColumnRef "ymin")
-                , aesYmax = Just (ColumnRef "ymax")
-                }
-        }
-chart =
+filled = 
+  let
+    xs = [0..12] :: [Double]
+    ymax = [sin (x/2) + 2 | x <- xs]
+    zeros = replicate (length xs) 0 :: [Double]
+    df =
+        fromColumns
+            [ ("x",    ColNum xs)
+            , ("ymin", ColNum zeros)
+            , ("ymax", ColNum ymax)
+            ]
+    layer =
+        (defLayer GeomRibbon)
+            { layerMapping =
+                emptyMapping
+                    { aesX    = Just (ColumnRef "x")
+                    , aesYmin = Just (ColumnRef "ymin")
+                    , aesYmax = Just (ColumnRef "ymax")
+                    }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -652,10 +631,10 @@ chart =
         , chartSize = SizeChars 56 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw filled
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 224" width="560" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="440" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -682,25 +661,20 @@ a `count` column. Set `aesY = Just (ColumnRef "count")` to surface
 that column to the bar geom.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-raw = take 50 (cycle [1.0, 1.2, 1.8, 2.0, 2.3, 2.7, 3.1, 3.4, 3.8, 4.2])
-df = fromColumns [("x", ColNum raw)]
-layer =
-    (defLayer GeomHistogram)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "count")
-                }
-        , layerStat = StatBin (BinByCount 8)
-        }
-chart =
+hist = 
+  let
+    raw = take 50 (cycle [1.0, 1.2, 1.8, 2.0, 2.3, 2.7, 3.1, 3.4, 3.8, 4.2])
+    df = fromColumns [("x", ColNum raw)]
+    layer =
+        (defLayer GeomHistogram)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "count")
+                    }
+            , layerStat = StatBin (BinByCount 8)
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -708,10 +682,10 @@ chart =
         , chartSize = SizeChars 44 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw hist
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 224" width="440" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="320" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -745,32 +719,27 @@ group. The geom reads `__ymin` / `__q1` / `__median` / `__q3` / `__ymax`
 and draws the box, median line, and whiskers.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-pts =
-    [("A", v) | v <- [1..9 :: Double]]
-        <> [("B", v) | v <- [3..11]]
-        <> [("C", v) | v <- [5..13]]
-df =
-    fromColumns
-        [ ("g", ColCat [g | (g, _) <- pts])
-        , ("y", ColNum [v | (_, v) <- pts])
-        ]
-layer =
-    (defLayer GeomBoxplot)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "g")
-                , aesY = Just (ColumnRef "y")
-                }
-        , layerStat = StatBoxplot
-        }
-chart =
+boxPlot = 
+  let
+    pts =
+        [("A", v) | v <- [1..9 :: Double]]
+            <> [("B", v) | v <- [3..11]]
+            <> [("C", v) | v <- [5..13]]
+    df =
+        fromColumns
+            [ ("g", ColCat [g | (g, _) <- pts])
+            , ("y", ColNum [v | (_, v) <- pts])
+            ]
+    layer =
+        (defLayer GeomBoxplot)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "g")
+                    , aesY = Just (ColumnRef "y")
+                    }
+            , layerStat = StatBoxplot
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -778,10 +747,10 @@ chart =
         , chartSize = SizeChars 40 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw boxPlot
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 256" width="400" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="228.20" x2="280" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -816,34 +785,29 @@ Text.IO.putStrLn (renderChartSvg chart)
 lines. Layer it under a `GeomPoint` to show the central estimate.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = [1..5] :: [Double]
-ys = [2.1, 3.5, 5.2, 4.7, 6.1] :: [Double]
-los = [1.5, 2.8, 4.6, 4.0, 5.3] :: [Double]
-his = [2.7, 4.2, 5.8, 5.4, 6.9] :: [Double]
-df =
-    fromColumns
-        [ ("x",  ColNum xs)
-        , ("y",  ColNum ys)
-        , ("lo", ColNum los)
-        , ("hi", ColNum his)
-        ]
-m =
-    emptyMapping
-        { aesX    = Just (ColumnRef "x")
-        , aesY    = Just (ColumnRef "y")
-        , aesYmin = Just (ColumnRef "lo")
-        , aesYmax = Just (ColumnRef "hi")
-        }
-bars = (defLayer GeomErrorbar){ layerMapping = m, layerStat = StatIdentity }
-pts = (defLayer GeomPoint)   { layerMapping = m, layerStat = StatIdentity }
-chart =
+errorBar = 
+  let 
+    xs = [1..5] :: [Double]
+    ys = [2.1, 3.5, 5.2, 4.7, 6.1] :: [Double]
+    los = [1.5, 2.8, 4.6, 4.0, 5.3] :: [Double]
+    his = [2.7, 4.2, 5.8, 5.4, 6.9] :: [Double]
+    df =
+        fromColumns
+            [ ("x",  ColNum xs)
+            , ("y",  ColNum ys)
+            , ("lo", ColNum los)
+            , ("hi", ColNum his)
+            ]
+    m =
+        emptyMapping
+            { aesX    = Just (ColumnRef "x")
+            , aesY    = Just (ColumnRef "y")
+            , aesYmin = Just (ColumnRef "lo")
+            , aesYmax = Just (ColumnRef "hi")
+            }
+    bars = (defLayer GeomErrorbar){ layerMapping = m, layerStat = StatIdentity }
+    pts = (defLayer GeomPoint)   { layerMapping = m, layerStat = StatIdentity }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [bars, pts]
@@ -851,10 +815,10 @@ chart =
         , chartSize = SizeChars 56 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw errorBar
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 224" width="560" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="440" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -899,28 +863,23 @@ Text.IO.putStrLn (renderChartSvg chart)
 bandwidth) and writes the curve into a `density` column.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-sample =
-    [ 1.0, 1.2, 1.3, 1.5, 1.7, 2.0, 2.1, 2.3, 2.5
-    , 2.8, 3.0, 3.1, 3.3, 3.7, 3.9, 4.0
-    ]
-df = fromColumns [("x", ColNum sample)]
-layer =
-    (defLayer GeomDensity)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "density")
-                }
-        , layerStat = StatDensity
-        }
-chart =
+density =
+  let
+    sample =
+        [ 1.0, 1.2, 1.3, 1.5, 1.7, 2.0, 2.1, 2.3, 2.5
+        , 2.8, 3.0, 3.1, 3.3, 3.7, 3.9, 4.0
+        ]
+    df = fromColumns [("x", ColNum sample)]
+    layer =
+        (defLayer GeomDensity)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "density")
+                    }
+            , layerStat = StatDensity
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -928,10 +887,10 @@ chart =
         , chartSize = SizeChars 56 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw density
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 224" width="560" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="440" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -958,37 +917,32 @@ Two layers on shared axes — counts and density share a Y range, so
 expect one to look small relative to the other.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-sample =
-    [ 1.0, 1.2, 1.3, 1.5, 1.7, 2.0, 2.1, 2.3, 2.5
-    , 2.8, 3.0, 3.1, 3.3, 3.7, 3.9, 4.0
-    ]
-df = fromColumns [("x", ColNum sample)]
-hist =
-    (defLayer GeomHistogram)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "count")
-                }
-        , layerStat = StatBin (BinByCount 8)
-        }
-kde =
-    (defLayer GeomDensity)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "density")
-                }
-        , layerStat = StatDensity
-        }
-chart =
+distplot =
+  let 
+    sample =
+        [ 1.0, 1.2, 1.3, 1.5, 1.7, 2.0, 2.1, 2.3, 2.5
+        , 2.8, 3.0, 3.1, 3.3, 3.7, 3.9, 4.0
+        ]
+    df = fromColumns [("x", ColNum sample)]
+    hist =
+        (defLayer GeomHistogram)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "count")
+                    }
+            , layerStat = StatBin (BinByCount 8)
+            }
+    kde =
+        (defLayer GeomDensity)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "density")
+                    }
+            , layerStat = StatDensity
+            }  
+  in
     emptyChart
         { chartData = df
         , chartLayers = [hist, kde]
@@ -996,10 +950,10 @@ chart =
         , chartSize = SizeChars 56 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw distplot
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 256" width="560" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="228.20" x2="440" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -1041,30 +995,29 @@ largest one highlighted as the outlier. Think "where does this player
 sit on the curve?".
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
 import qualified Granite.Svg as G
 
 -- A synthetic, right-skewed "every attacker" population: goals + assists
 -- per 90. Most players cluster low; a thin tail of elite finishers.
-population =
-    concat
-        [ replicate count value
-        | (count, value) <-
-            [ (40, 0.05), (90, 0.12), (120, 0.20), (110, 0.28)
-            , (80, 0.36), (55, 0.45), (35, 0.55), (20, 0.66)
-            , (10, 0.78), (6, 0.90), (3, 1.02)
+gauss = 
+  let
+    population =
+        concat
+            [ replicate count value
+            | (count, value) <-
+                [ (40, 0.05), (90, 0.12), (120, 0.20), (110, 0.28)
+                , (80, 0.36), (55, 0.45), (35, 0.55), (20, 0.66)
+                , (10, 0.78), (6, 0.90), (3, 1.02)
+                ]
             ]
+    stars =
+        [ ("Lewandowski", 0.95)
+        , ("Mbappe",      0.92)
+        , ("Haaland",     1.05)
+        , ("Ronaldo",     1.10)
+        , ("Messi",       1.45)
         ]
-stars =
-    [ ("Lewandowski", 0.95)
-    , ("Mbappe",      0.92)
-    , ("Haaland",     1.05)
-    , ("Ronaldo",     1.10)
-    , ("Messi",       1.45)
-    ]
-chart =
+  in
     G.gauss population stars
         G.defPlot
             { G.widthChars = 72
@@ -1072,351 +1025,8 @@ chart =
             , G.plotTitle = "every attacker, top-5 leagues - goals + assists per 90"
             }
 
-Text.IO.putStrLn chart
+displaySvg $ T.unpack gauss
 ```
-
-> <!-- scripths:mime text/plain -->
-> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 910 428" width="910" height="428" font-family="system-ui, -apple-system, sans-serif">
-> <rect width="100%" height="100%" fill="white"/>
-> <text x="430" y="26" text-anchor="middle" fill="#222" font-size="14">every attacker, top-5 leagues - goals + assists per 90</text>
-> <path d="M 70 386 L 70 363.15 L 73.33 357.56 L 76.67 351.09 L 80.00 343.73 L 83.33 335.48 L 86.67 326.38 L 90.00 316.47 L 93.33 305.82 L 96.67 294.52 L 100.00 282.68 L 103.33 270.40 L 106.67 257.82 L 110.00 245.05 L 113.33 232.23 L 116.67 219.48 L 120.00 206.92 L 123.33 194.68 L 126.67 182.85 L 130.00 171.51 L 133.33 160.73 L 136.67 150.52 L 140.00 140.92 L 143.33 131.90 L 146.67 123.46 L 150.00 115.56 L 153.33 108.20 L 156.67 101.36 L 160.00 95.07 L 163.33 89.35 L 166.67 84.26 L 170.00 79.84 L 173.33 76.15 L 176.67 73.23 L 180.00 71.10 L 183.33 69.76 L 186.67 69.20 L 190.00 69.38 L 193.33 70.27 L 196.67 71.81 L 200.00 73.98 L 203.33 76.75 L 206.67 80.09 L 210.00 84.01 L 213.33 88.48 L 216.67 93.50 L 220.00 99.03 L 223.33 105.04 L 226.67 111.49 L 230.00 118.32 L 233.33 125.48 L 236.67 132.91 L 240.00 140.55 L 243.33 148.35 L 246.67 156.25 L 250.00 164.21 L 253.33 172.15 L 256.67 180.03 L 260.00 187.77 L 263.33 195.32 L 266.67 202.62 L 270.00 209.62 L 273.33 216.32 L 276.67 222.71 L 280.00 228.81 L 283.33 234.67 L 286.67 240.32 L 290.00 245.83 L 293.33 251.22 L 296.67 256.52 L 300.00 261.71 L 303.33 266.79 L 306.67 271.70 L 310.00 276.41 L 313.33 280.86 L 316.67 285.05 L 320.00 288.95 L 323.33 292.58 L 326.67 295.99 L 330.00 299.23 L 333.33 302.37 L 336.67 305.47 L 340.00 308.57 L 343.33 311.70 L 346.67 314.87 L 350.00 318.03 L 353.33 321.16 L 356.67 324.20 L 360.00 327.08 L 363.33 329.76 L 366.67 332.21 L 370.00 334.42 L 373.33 336.40 L 376.67 338.19 L 380.00 339.86 L 383.33 341.45 L 386.67 343.02 L 390.00 344.64 L 393.33 346.33 L 396.67 348.10 L 400.00 349.93 L 403.33 351.81 L 406.67 353.68 L 410.00 355.49 L 413.33 357.18 L 416.67 358.73 L 420.00 360.10 L 423.33 361.28 L 426.67 362.27 L 430.00 363.11 L 433.33 363.82 L 436.67 364.45 L 440.00 365.04 L 443.33 365.63 L 446.67 366.25 L 450.00 366.91 L 453.33 367.61 L 456.67 368.35 L 460.00 369.11 L 463.33 369.86 L 466.67 370.56 L 470.00 371.21 L 473.33 371.79 L 476.67 372.27 L 480.00 372.67 L 483.33 373.00 L 486.67 373.28 L 490.00 373.52 L 493.33 373.76 L 496.67 374.02 L 500.00 374.31 L 503.33 374.65 L 506.67 375.05 L 510.00 375.49 L 513.33 375.96 L 516.67 376.45 L 520.00 376.95 L 523.33 377.42 L 526.67 377.87 L 530.00 378.27 L 533.33 378.62 L 536.67 378.93 L 540.00 379.20 L 543.33 379.44 L 546.67 379.66 L 550.00 379.89 L 553.33 380.13 L 556.67 380.39 L 560.00 380.69 L 563.33 381.03 L 566.67 381.40 L 570.00 381.80 L 573.33 382.21 L 576.67 382.64 L 580.00 383.07 L 583.33 383.48 L 586.67 383.87 L 590.00 384.23 L 593.33 384.56 L 596.67 384.84 L 600.00 385.09 L 603.33 385.29 L 606.67 385.46 L 610.00 385.60 L 613.33 385.70 L 616.67 385.79 L 620.00 385.85 L 623.33 385.89 L 626.67 385.93 L 630.00 385.95 L 633.33 385.97 L 636.67 385.98 L 640.00 385.99 L 643.33 385.99 L 646.67 385.99 L 650.00 386.00 L 653.33 386.00 L 656.67 386.00 L 660.00 386.00 L 663.33 386.00 L 666.67 386.00 L 670.00 386.00 L 673.33 386.00 L 676.67 386.00 L 680.00 386.00 L 683.33 386.00 L 686.67 386.00 L 690.00 386.00 L 693.33 386.00 L 696.67 386.00 L 700.00 386.00 L 703.33 386.00 L 706.67 386.00 L 710.00 386.00 L 713.33 386.00 L 716.67 386.00 L 720.00 386.00 L 723.33 386.00 L 726.67 386.00 L 730.00 386.00 L 733.33 386.00 L 736.67 386.00 L 740.00 386.00 L 743.33 386.00 L 746.67 386.00 L 750.00 386.00 L 753.33 386.00 L 756.67 386 L 760.00 386 L 763.33 386 L 766.67 386 L 770.00 386 L 773.33 386 L 776.67 386 L 780.00 386 L 783.33 386 L 786.67 386 L 790.00 386 L 790.00 386 Z" fill="#dfe4e8" fill-opacity="0.6"/>
-> <line x1="222.69" y1="34" x2="222.69" y2="386" stroke="#cfd6dc" stroke-width="1" stroke-dasharray="3 4"/>
-> <circle cx="78.95" cy="368.20" r="1.30" fill="#aeb4bb"/>
-> <circle cx="79.70" cy="371.74" r="1.30" fill="#aeb4bb"/>
-> <circle cx="89.27" cy="342.16" r="1.30" fill="#aeb4bb"/>
-> <circle cx="80.02" cy="363.43" r="1.30" fill="#aeb4bb"/>
-> <circle cx="85.39" cy="380.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="99.59" cy="305.43" r="1.30" fill="#aeb4bb"/>
-> <circle cx="90.34" cy="316.52" r="1.30" fill="#aeb4bb"/>
-> <circle cx="95.07" cy="329.06" r="1.30" fill="#aeb4bb"/>
-> <circle cx="97.18" cy="375.31" r="1.30" fill="#aeb4bb"/>
-> <circle cx="100.66" cy="285.74" r="1.30" fill="#aeb4bb"/>
-> <circle cx="104.75" cy="305.22" r="1.30" fill="#aeb4bb"/>
-> <circle cx="104.00" cy="322.20" r="1.30" fill="#aeb4bb"/>
-> <circle cx="103.25" cy="334.82" r="1.30" fill="#aeb4bb"/>
-> <circle cx="107.50" cy="348.30" r="1.30" fill="#aeb4bb"/>
-> <circle cx="108.25" cy="364.52" r="1.30" fill="#aeb4bb"/>
-> <circle cx="107.16" cy="383.89" r="1.30" fill="#aeb4bb"/>
-> <circle cx="110.23" cy="237.31" r="1.30" fill="#aeb4bb"/>
-> <circle cx="110.98" cy="250.35" r="1.30" fill="#aeb4bb"/>
-> <circle cx="114.43" cy="261.31" r="1.30" fill="#aeb4bb"/>
-> <circle cx="117.07" cy="297.40" r="1.30" fill="#aeb4bb"/>
-> <circle cx="118.57" cy="317.93" r="1.30" fill="#aeb4bb"/>
-> <circle cx="116.84" cy="330.46" r="1.30" fill="#aeb4bb"/>
-> <circle cx="116.09" cy="355.93" r="1.30" fill="#aeb4bb"/>
-> <circle cx="114.66" cy="358.24" r="1.30" fill="#aeb4bb"/>
-> <circle cx="115.41" cy="377.52" r="1.30" fill="#aeb4bb"/>
-> <circle cx="121.30" cy="216.44" r="1.30" fill="#aeb4bb"/>
-> <circle cx="123.36" cy="234.94" r="1.30" fill="#aeb4bb"/>
-> <circle cx="127.39" cy="248.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="128.14" cy="272.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="128.89" cy="273.84" r="1.30" fill="#aeb4bb"/>
-> <circle cx="125.77" cy="310.90" r="1.30" fill="#aeb4bb"/>
-> <circle cx="124.98" cy="326.74" r="1.30" fill="#aeb4bb"/>
-> <circle cx="125.73" cy="339.39" r="1.30" fill="#aeb4bb"/>
-> <circle cx="128.93" cy="365.65" r="1.30" fill="#aeb4bb"/>
-> <circle cx="128.18" cy="385.04" r="1.30" fill="#aeb4bb"/>
-> <circle cx="134.54" cy="173.67" r="1.30" fill="#aeb4bb"/>
-> <circle cx="133.79" cy="196.80" r="1.30" fill="#aeb4bb"/>
-> <circle cx="133.04" cy="207.60" r="1.30" fill="#aeb4bb"/>
-> <circle cx="137.71" cy="220.25" r="1.30" fill="#aeb4bb"/>
-> <circle cx="136.95" cy="254.18" r="1.30" fill="#aeb4bb"/>
-> <circle cx="135.45" cy="276.47" r="1.30" fill="#aeb4bb"/>
-> <circle cx="135.30" cy="286.77" r="1.30" fill="#aeb4bb"/>
-> <circle cx="136.05" cy="313.42" r="1.30" fill="#aeb4bb"/>
-> <circle cx="136.80" cy="316.30" r="1.30" fill="#aeb4bb"/>
-> <circle cx="138.61" cy="333.35" r="1.30" fill="#aeb4bb"/>
-> <circle cx="137.86" cy="346.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="132.89" cy="370.14" r="1.30" fill="#aeb4bb"/>
-> <circle cx="141.19" cy="136.97" r="1.30" fill="#aeb4bb"/>
-> <circle cx="144.22" cy="149.58" r="1.30" fill="#aeb4bb"/>
-> <circle cx="142.72" cy="183.41" r="1.30" fill="#aeb4bb"/>
-> <circle cx="148.78" cy="204.50" r="1.30" fill="#aeb4bb"/>
-> <circle cx="146.63" cy="215.85" r="1.30" fill="#aeb4bb"/>
-> <circle cx="145.88" cy="228.45" r="1.30" fill="#aeb4bb"/>
-> <circle cx="145.13" cy="244.20" r="1.30" fill="#aeb4bb"/>
-> <circle cx="146.37" cy="274.89" r="1.30" fill="#aeb4bb"/>
-> <circle cx="149.04" cy="297.89" r="1.30" fill="#aeb4bb"/>
-> <circle cx="148.29" cy="308.73" r="1.30" fill="#aeb4bb"/>
-> <circle cx="143.21" cy="337.58" r="1.30" fill="#aeb4bb"/>
-> <circle cx="143.96" cy="355.17" r="1.30" fill="#aeb4bb"/>
-> <circle cx="141.45" cy="367.77" r="1.30" fill="#aeb4bb"/>
-> <circle cx="140.70" cy="377.27" r="1.30" fill="#aeb4bb"/>
-> <circle cx="151.51" cy="117.85" r="1.30" fill="#aeb4bb"/>
-> <circle cx="153.90" cy="121.45" r="1.30" fill="#aeb4bb"/>
-> <circle cx="152.40" cy="149.42" r="1.30" fill="#aeb4bb"/>
-> <circle cx="158.35" cy="174.27" r="1.30" fill="#aeb4bb"/>
-> <circle cx="159.10" cy="176.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="156.31" cy="194.98" r="1.30" fill="#aeb4bb"/>
-> <circle cx="154.81" cy="228.91" r="1.30" fill="#aeb4bb"/>
-> <circle cx="156.69" cy="252.86" r="1.30" fill="#aeb4bb"/>
-> <circle cx="158.72" cy="267.73" r="1.30" fill="#aeb4bb"/>
-> <circle cx="157.97" cy="286.12" r="1.30" fill="#aeb4bb"/>
-> <circle cx="157.22" cy="298.43" r="1.30" fill="#aeb4bb"/>
-> <circle cx="153.53" cy="306.55" r="1.30" fill="#aeb4bb"/>
-> <circle cx="151.13" cy="330.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="159.63" cy="363.25" r="1.30" fill="#aeb4bb"/>
-> <circle cx="151.12" cy="375.57" r="1.30" fill="#aeb4bb"/>
-> <circle cx="161.83" cy="89.87" r="1.30" fill="#aeb4bb"/>
-> <circle cx="163.58" cy="113.83" r="1.30" fill="#aeb4bb"/>
-> <circle cx="162.83" cy="115.83" r="1.30" fill="#aeb4bb"/>
-> <circle cx="167.92" cy="136.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="169.42" cy="169.21" r="1.30" fill="#aeb4bb"/>
-> <circle cx="165.99" cy="182.13" r="1.30" fill="#aeb4bb"/>
-> <circle cx="165.24" cy="192.59" r="1.30" fill="#aeb4bb"/>
-> <circle cx="165.51" cy="208.59" r="1.30" fill="#aeb4bb"/>
-> <circle cx="166.26" cy="228.26" r="1.30" fill="#aeb4bb"/>
-> <circle cx="167.01" cy="231.97" r="1.30" fill="#aeb4bb"/>
-> <circle cx="167.65" cy="260.38" r="1.30" fill="#aeb4bb"/>
-> <circle cx="163.10" cy="285.35" r="1.30" fill="#aeb4bb"/>
-> <circle cx="163.85" cy="287.35" r="1.30" fill="#aeb4bb"/>
-> <circle cx="160.81" cy="324.73" r="1.30" fill="#aeb4bb"/>
-> <circle cx="160.06" cy="340.73" r="1.30" fill="#aeb4bb"/>
-> <circle cx="160.69" cy="352.64" r="1.30" fill="#aeb4bb"/>
-> <circle cx="161.44" cy="364.11" r="1.30" fill="#aeb4bb"/>
-> <circle cx="162.19" cy="380.11" r="1.30" fill="#aeb4bb"/>
-> <circle cx="173.26" cy="97.63" r="1.30" fill="#aeb4bb"/>
-> <circle cx="172.51" cy="113.54" r="1.30" fill="#aeb4bb"/>
-> <circle cx="178.24" cy="127.45" r="1.30" fill="#aeb4bb"/>
-> <circle cx="178.99" cy="136.72" r="1.30" fill="#aeb4bb"/>
-> <circle cx="179.74" cy="152.63" r="1.30" fill="#aeb4bb"/>
-> <circle cx="175.67" cy="173.29" r="1.30" fill="#aeb4bb"/>
-> <circle cx="174.92" cy="175.81" r="1.30" fill="#aeb4bb"/>
-> <circle cx="175.83" cy="191.72" r="1.30" fill="#aeb4bb"/>
-> <circle cx="177.33" cy="228.90" r="1.30" fill="#aeb4bb"/>
-> <circle cx="177.33" cy="250.97" r="1.30" fill="#aeb4bb"/>
-> <circle cx="173.42" cy="267.99" r="1.30" fill="#aeb4bb"/>
-> <circle cx="174.17" cy="283.90" r="1.30" fill="#aeb4bb"/>
-> <circle cx="174.92" cy="296.81" r="1.30" fill="#aeb4bb"/>
-> <circle cx="170.49" cy="307.08" r="1.30" fill="#aeb4bb"/>
-> <circle cx="171.01" cy="342.65" r="1.30" fill="#aeb4bb"/>
-> <circle cx="172.51" cy="362.08" r="1.30" fill="#aeb4bb"/>
-> <circle cx="172.90" cy="374.48" r="1.30" fill="#aeb4bb"/>
-> <circle cx="183.69" cy="80.45" r="1.30" fill="#aeb4bb"/>
-> <circle cx="182.94" cy="88.86" r="1.30" fill="#aeb4bb"/>
-> <circle cx="182.19" cy="100.35" r="1.30" fill="#aeb4bb"/>
-> <circle cx="189.31" cy="128.66" r="1.30" fill="#aeb4bb"/>
-> <circle cx="186.10" cy="146.90" r="1.30" fill="#aeb4bb"/>
-> <circle cx="184.60" cy="182.46" r="1.30" fill="#aeb4bb"/>
-> <circle cx="186.15" cy="193.45" r="1.30" fill="#aeb4bb"/>
-> <circle cx="186.90" cy="206.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="188.51" cy="222.26" r="1.30" fill="#aeb4bb"/>
-> <circle cx="187.76" cy="240.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="187.01" cy="252.64" r="1.30" fill="#aeb4bb"/>
-> <circle cx="184.49" cy="272.55" r="1.30" fill="#aeb4bb"/>
-> <circle cx="180.92" cy="299.19" r="1.30" fill="#aeb4bb"/>
-> <circle cx="180.17" cy="301.86" r="1.30" fill="#aeb4bb"/>
-> <circle cx="181.33" cy="331.74" r="1.30" fill="#aeb4bb"/>
-> <circle cx="182.08" cy="355.66" r="1.30" fill="#aeb4bb"/>
-> <circle cx="182.83" cy="365.64" r="1.30" fill="#aeb4bb"/>
-> <circle cx="182.58" cy="378.29" r="1.30" fill="#aeb4bb"/>
-> <circle cx="192.62" cy="86.40" r="1.30" fill="#aeb4bb"/>
-> <circle cx="198.88" cy="118.24" r="1.30" fill="#aeb4bb"/>
-> <circle cx="199.63" cy="139.99" r="1.30" fill="#aeb4bb"/>
-> <circle cx="195.78" cy="152.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="195.03" cy="164.57" r="1.30" fill="#aeb4bb"/>
-> <circle cx="194.28" cy="179.58" r="1.30" fill="#aeb4bb"/>
-> <circle cx="196.47" cy="198.33" r="1.30" fill="#aeb4bb"/>
-> <circle cx="197.22" cy="210.90" r="1.30" fill="#aeb4bb"/>
-> <circle cx="198.19" cy="219.16" r="1.30" fill="#aeb4bb"/>
-> <circle cx="196.69" cy="243.24" r="1.30" fill="#aeb4bb"/>
-> <circle cx="194.06" cy="258.75" r="1.30" fill="#aeb4bb"/>
-> <circle cx="194.81" cy="277.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="190.60" cy="289.57" r="1.30" fill="#aeb4bb"/>
-> <circle cx="199.85" cy="312.34" r="1.30" fill="#aeb4bb"/>
-> <circle cx="199.10" cy="323.34" r="1.30" fill="#aeb4bb"/>
-> <circle cx="191.65" cy="335.91" r="1.30" fill="#aeb4bb"/>
-> <circle cx="193.01" cy="369.67" r="1.30" fill="#aeb4bb"/>
-> <circle cx="202.30" cy="104.37" r="1.30" fill="#aeb4bb"/>
-> <circle cx="208.45" cy="117.80" r="1.30" fill="#aeb4bb"/>
-> <circle cx="209.20" cy="128.55" r="1.30" fill="#aeb4bb"/>
-> <circle cx="209.95" cy="144.95" r="1.30" fill="#aeb4bb"/>
-> <circle cx="204.71" cy="169.12" r="1.30" fill="#aeb4bb"/>
-> <circle cx="207.54" cy="223.70" r="1.30" fill="#aeb4bb"/>
-> <circle cx="207.87" cy="226.10" r="1.30" fill="#aeb4bb"/>
-> <circle cx="207.12" cy="245.77" r="1.30" fill="#aeb4bb"/>
-> <circle cx="206.37" cy="264.27" r="1.30" fill="#aeb4bb"/>
-> <circle cx="204.38" cy="280.67" r="1.30" fill="#aeb4bb"/>
-> <circle cx="205.13" cy="293.10" r="1.30" fill="#aeb4bb"/>
-> <circle cx="209.53" cy="321.25" r="1.30" fill="#aeb4bb"/>
-> <circle cx="208.78" cy="340.42" r="1.30" fill="#aeb4bb"/>
-> <circle cx="201.97" cy="353.32" r="1.30" fill="#aeb4bb"/>
-> <circle cx="202.69" cy="373.75" r="1.30" fill="#aeb4bb"/>
-> <circle cx="212.73" cy="96.33" r="1.30" fill="#aeb4bb"/>
-> <circle cx="211.98" cy="112.13" r="1.30" fill="#aeb4bb"/>
-> <circle cx="219.52" cy="135.11" r="1.30" fill="#aeb4bb"/>
-> <circle cx="215.14" cy="164.33" r="1.30" fill="#aeb4bb"/>
-> <circle cx="214.39" cy="187.88" r="1.30" fill="#aeb4bb"/>
-> <circle cx="216.36" cy="189.69" r="1.30" fill="#aeb4bb"/>
-> <circle cx="217.11" cy="209.86" r="1.30" fill="#aeb4bb"/>
-> <circle cx="217.86" cy="226.66" r="1.30" fill="#aeb4bb"/>
-> <circle cx="217.55" cy="242.47" r="1.30" fill="#aeb4bb"/>
-> <circle cx="216.80" cy="255.38" r="1.30" fill="#aeb4bb"/>
-> <circle cx="213.95" cy="265.44" r="1.30" fill="#aeb4bb"/>
-> <circle cx="215.45" cy="300.91" r="1.30" fill="#aeb4bb"/>
-> <circle cx="219.96" cy="304.22" r="1.30" fill="#aeb4bb"/>
-> <circle cx="219.21" cy="320.03" r="1.30" fill="#aeb4bb"/>
-> <circle cx="211.54" cy="332.44" r="1.30" fill="#aeb4bb"/>
-> <circle cx="212.29" cy="357.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="213.04" cy="358.81" r="1.30" fill="#aeb4bb"/>
-> <circle cx="212.37" cy="377.97" r="1.30" fill="#aeb4bb"/>
-> <circle cx="221.66" cy="128.56" r="1.30" fill="#aeb4bb"/>
-> <circle cx="229.84" cy="164.47" r="1.30" fill="#aeb4bb"/>
-> <circle cx="220.59" cy="175.80" r="1.30" fill="#aeb4bb"/>
-> <circle cx="224.82" cy="188.67" r="1.30" fill="#aeb4bb"/>
-> <circle cx="224.07" cy="204.95" r="1.30" fill="#aeb4bb"/>
-> <circle cx="227.43" cy="235.90" r="1.30" fill="#aeb4bb"/>
-> <circle cx="226.48" cy="283.14" r="1.30" fill="#aeb4bb"/>
-> <circle cx="224.27" cy="285.93" r="1.30" fill="#aeb4bb"/>
-> <circle cx="225.02" cy="302.30" r="1.30" fill="#aeb4bb"/>
-> <circle cx="225.77" cy="316.37" r="1.30" fill="#aeb4bb"/>
-> <circle cx="228.89" cy="342.79" r="1.30" fill="#aeb4bb"/>
-> <circle cx="222.61" cy="380.90" r="1.30" fill="#aeb4bb"/>
-> <circle cx="232.09" cy="140.84" r="1.30" fill="#aeb4bb"/>
-> <circle cx="231.34" cy="152.91" r="1.30" fill="#aeb4bb"/>
-> <circle cx="239.41" cy="165.43" r="1.30" fill="#aeb4bb"/>
-> <circle cx="230.16" cy="180.27" r="1.30" fill="#aeb4bb"/>
-> <circle cx="234.50" cy="211.61" r="1.30" fill="#aeb4bb"/>
-> <circle cx="233.75" cy="219.70" r="1.30" fill="#aeb4bb"/>
-> <circle cx="237.00" cy="231.27" r="1.30" fill="#aeb4bb"/>
-> <circle cx="237.75" cy="243.79" r="1.30" fill="#aeb4bb"/>
-> <circle cx="237.66" cy="259.13" r="1.30" fill="#aeb4bb"/>
-> <circle cx="236.91" cy="277.45" r="1.30" fill="#aeb4bb"/>
-> <circle cx="234.59" cy="312.56" r="1.30" fill="#aeb4bb"/>
-> <circle cx="235.34" cy="323.63" r="1.30" fill="#aeb4bb"/>
-> <circle cx="230.07" cy="336.14" r="1.30" fill="#aeb4bb"/>
-> <circle cx="238.57" cy="369.81" r="1.30" fill="#aeb4bb"/>
-> <circle cx="232.18" cy="382.32" r="1.30" fill="#aeb4bb"/>
-> <circle cx="241.02" cy="180.46" r="1.30" fill="#aeb4bb"/>
-> <circle cx="240.48" cy="200.66" r="1.30" fill="#aeb4bb"/>
-> <circle cx="244.93" cy="213.65" r="1.30" fill="#aeb4bb"/>
-> <circle cx="244.18" cy="226.51" r="1.30" fill="#aeb4bb"/>
-> <circle cx="243.43" cy="241.10" r="1.30" fill="#aeb4bb"/>
-> <circle cx="247.32" cy="260.85" r="1.30" fill="#aeb4bb"/>
-> <circle cx="248.07" cy="273.71" r="1.30" fill="#aeb4bb"/>
-> <circle cx="246.59" cy="308.04" r="1.30" fill="#aeb4bb"/>
-> <circle cx="244.91" cy="336.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="245.66" cy="355.24" r="1.30" fill="#aeb4bb"/>
-> <circle cx="249.75" cy="368.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="249.00" cy="376.44" r="1.30" fill="#aeb4bb"/>
-> <circle cx="251.45" cy="180.30" r="1.30" fill="#aeb4bb"/>
-> <circle cx="259.30" cy="194.77" r="1.30" fill="#aeb4bb"/>
-> <circle cx="250.05" cy="219.16" r="1.30" fill="#aeb4bb"/>
-> <circle cx="254.61" cy="243.12" r="1.30" fill="#aeb4bb"/>
-> <circle cx="253.86" cy="260.76" r="1.30" fill="#aeb4bb"/>
-> <circle cx="257.64" cy="291.47" r="1.30" fill="#aeb4bb"/>
-> <circle cx="258.39" cy="302.37" r="1.30" fill="#aeb4bb"/>
-> <circle cx="257.02" cy="319.11" r="1.30" fill="#aeb4bb"/>
-> <circle cx="256.27" cy="339.83" r="1.30" fill="#aeb4bb"/>
-> <circle cx="254.48" cy="343.97" r="1.30" fill="#aeb4bb"/>
-> <circle cx="255.23" cy="360.71" r="1.30" fill="#aeb4bb"/>
-> <circle cx="269.62" cy="220.68" r="1.30" fill="#aeb4bb"/>
-> <circle cx="261.12" cy="252.75" r="1.30" fill="#aeb4bb"/>
-> <circle cx="264.29" cy="267.20" r="1.30" fill="#aeb4bb"/>
-> <circle cx="263.54" cy="276.39" r="1.30" fill="#aeb4bb"/>
-> <circle cx="267.21" cy="292.53" r="1.30" fill="#aeb4bb"/>
-> <circle cx="267.96" cy="313.73" r="1.30" fill="#aeb4bb"/>
-> <circle cx="268.71" cy="316.17" r="1.30" fill="#aeb4bb"/>
-> <circle cx="266.70" cy="332.31" r="1.30" fill="#aeb4bb"/>
-> <circle cx="265.95" cy="346.26" r="1.30" fill="#aeb4bb"/>
-> <circle cx="265.55" cy="372.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="279.94" cy="246.27" r="1.30" fill="#aeb4bb"/>
-> <circle cx="270.69" cy="255.11" r="1.30" fill="#aeb4bb"/>
-> <circle cx="274.72" cy="267.66" r="1.30" fill="#aeb4bb"/>
-> <circle cx="273.97" cy="281.04" r="1.30" fill="#aeb4bb"/>
-> <circle cx="277.53" cy="316.42" r="1.30" fill="#aeb4bb"/>
-> <circle cx="278.28" cy="329.81" r="1.30" fill="#aeb4bb"/>
-> <circle cx="276.38" cy="365.19" r="1.30" fill="#aeb4bb"/>
-> <circle cx="275.63" cy="378.57" r="1.30" fill="#aeb4bb"/>
-> <circle cx="280.49" cy="240.63" r="1.30" fill="#aeb4bb"/>
-> <circle cx="280.26" cy="253.73" r="1.30" fill="#aeb4bb"/>
-> <circle cx="284.40" cy="288.55" r="1.30" fill="#aeb4bb"/>
-> <circle cx="282.90" cy="323.62" r="1.30" fill="#aeb4bb"/>
-> <circle cx="287.85" cy="336.47" r="1.30" fill="#aeb4bb"/>
-> <circle cx="288.60" cy="349.57" r="1.30" fill="#aeb4bb"/>
-> <circle cx="286.81" cy="364.79" r="1.30" fill="#aeb4bb"/>
-> <circle cx="286.06" cy="384.39" r="1.30" fill="#aeb4bb"/>
-> <circle cx="290.58" cy="278.04" r="1.30" fill="#aeb4bb"/>
-> <circle cx="294.08" cy="308.24" r="1.30" fill="#aeb4bb"/>
-> <circle cx="293.33" cy="318.71" r="1.30" fill="#aeb4bb"/>
-> <circle cx="292.58" cy="335.14" r="1.30" fill="#aeb4bb"/>
-> <circle cx="298.17" cy="355.66" r="1.30" fill="#aeb4bb"/>
-> <circle cx="296.49" cy="375.80" r="1.30" fill="#aeb4bb"/>
-> <circle cx="300.15" cy="280.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="300.90" cy="289.38" r="1.30" fill="#aeb4bb"/>
-> <circle cx="301.65" cy="305.72" r="1.30" fill="#aeb4bb"/>
-> <circle cx="303.76" cy="327.24" r="1.30" fill="#aeb4bb"/>
-> <circle cx="307.74" cy="346.12" r="1.30" fill="#aeb4bb"/>
-> <circle cx="308.49" cy="360.39" r="1.30" fill="#aeb4bb"/>
-> <circle cx="309.24" cy="384.18" r="1.30" fill="#aeb4bb"/>
-> <circle cx="311.22" cy="299.37" r="1.30" fill="#aeb4bb"/>
-> <circle cx="313.44" cy="331.32" r="1.30" fill="#aeb4bb"/>
-> <circle cx="312.69" cy="354.14" r="1.30" fill="#aeb4bb"/>
-> <circle cx="318.06" cy="370.60" r="1.30" fill="#aeb4bb"/>
-> <circle cx="318.81" cy="378.84" r="1.30" fill="#aeb4bb"/>
-> <circle cx="320.79" cy="299.32" r="1.30" fill="#aeb4bb"/>
-> <circle cx="321.54" cy="321.62" r="1.30" fill="#aeb4bb"/>
-> <circle cx="323.87" cy="335.01" r="1.30" fill="#aeb4bb"/>
-> <circle cx="323.12" cy="348.54" r="1.30" fill="#aeb4bb"/>
-> <circle cx="322.37" cy="364.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="328.38" cy="384.23" r="1.30" fill="#aeb4bb"/>
-> <circle cx="331.86" cy="329.01" r="1.30" fill="#aeb4bb"/>
-> <circle cx="332.80" cy="366.04" r="1.30" fill="#aeb4bb"/>
-> <circle cx="342.18" cy="331.64" r="1.30" fill="#aeb4bb"/>
-> <circle cx="343.23" cy="345.97" r="1.30" fill="#aeb4bb"/>
-> <circle cx="342.48" cy="369.60" r="1.30" fill="#aeb4bb"/>
-> <circle cx="348.27" cy="371.90" r="1.30" fill="#aeb4bb"/>
-> <circle cx="351.75" cy="335.48" r="1.30" fill="#aeb4bb"/>
-> <circle cx="352.50" cy="353.06" r="1.30" fill="#aeb4bb"/>
-> <circle cx="352.16" cy="379.59" r="1.30" fill="#aeb4bb"/>
-> <circle cx="362.82" cy="364.43" r="1.30" fill="#aeb4bb"/>
-> <circle cx="372.39" cy="342.46" r="1.30" fill="#aeb4bb"/>
-> <circle cx="373.02" cy="357.50" r="1.30" fill="#aeb4bb"/>
-> <circle cx="372.27" cy="371.98" r="1.30" fill="#aeb4bb"/>
-> <circle cx="382.71" cy="342.64" r="1.30" fill="#aeb4bb"/>
-> <circle cx="382.70" cy="363.88" r="1.30" fill="#aeb4bb"/>
-> <circle cx="393.03" cy="360.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="392.38" cy="379.98" r="1.30" fill="#aeb4bb"/>
-> <circle cx="402.06" cy="371.29" r="1.30" fill="#aeb4bb"/>
-> <circle cx="411.74" cy="376.52" r="1.30" fill="#aeb4bb"/>
-> <circle cx="422.17" cy="377.09" r="1.30" fill="#aeb4bb"/>
-> <circle cx="441.53" cy="373.00" r="1.30" fill="#aeb4bb"/>
-> <circle cx="451.21" cy="377.94" r="1.30" fill="#aeb4bb"/>
-> <circle cx="460.89" cy="382.98" r="1.30" fill="#aeb4bb"/>
-> <polyline points="70,363.15 73.33,357.56 76.67,351.09 80.00,343.73 83.33,335.48 86.67,326.38 90.00,316.47 93.33,305.82 96.67,294.52 100.00,282.68 103.33,270.40 106.67,257.82 110.00,245.05 113.33,232.23 116.67,219.48 120.00,206.92 123.33,194.68 126.67,182.85 130.00,171.51 133.33,160.73 136.67,150.52 140.00,140.92 143.33,131.90 146.67,123.46 150.00,115.56 153.33,108.20 156.67,101.36 160.00,95.07 163.33,89.35 166.67,84.26 170.00,79.84 173.33,76.15 176.67,73.23 180.00,71.10 183.33,69.76 186.67,69.20 190.00,69.38 193.33,70.27 196.67,71.81 200.00,73.98 203.33,76.75 206.67,80.09 210.00,84.01 213.33,88.48 216.67,93.50 220.00,99.03 223.33,105.04 226.67,111.49 230.00,118.32 233.33,125.48 236.67,132.91 240.00,140.55 243.33,148.35 246.67,156.25 250.00,164.21 253.33,172.15 256.67,180.03 260.00,187.77 263.33,195.32 266.67,202.62 270.00,209.62 273.33,216.32 276.67,222.71 280.00,228.81 283.33,234.67 286.67,240.32 290.00,245.83 293.33,251.22 296.67,256.52 300.00,261.71 303.33,266.79 306.67,271.70 310.00,276.41 313.33,280.86 316.67,285.05 320.00,288.95 323.33,292.58 326.67,295.99 330.00,299.23 333.33,302.37 336.67,305.47 340.00,308.57 343.33,311.70 346.67,314.87 350.00,318.03 353.33,321.16 356.67,324.20 360.00,327.08 363.33,329.76 366.67,332.21 370.00,334.42 373.33,336.40 376.67,338.19 380.00,339.86 383.33,341.45 386.67,343.02 390.00,344.64 393.33,346.33 396.67,348.10 400.00,349.93 403.33,351.81 406.67,353.68 410.00,355.49 413.33,357.18 416.67,358.73 420.00,360.10 423.33,361.28 426.67,362.27 430.00,363.11 433.33,363.82 436.67,364.45 440.00,365.04 443.33,365.63 446.67,366.25 450.00,366.91 453.33,367.61 456.67,368.35 460.00,369.11 463.33,369.86 466.67,370.56 470.00,371.21 473.33,371.79 476.67,372.27 480.00,372.67 483.33,373.00 486.67,373.28 490.00,373.52 493.33,373.76 496.67,374.02 500.00,374.31 503.33,374.65 506.67,375.05 510.00,375.49 513.33,375.96 516.67,376.45 520.00,376.95 523.33,377.42 526.67,377.87 530.00,378.27 533.33,378.62 536.67,378.93 540.00,379.20 543.33,379.44 546.67,379.66 550.00,379.89 553.33,380.13 556.67,380.39 560.00,380.69 563.33,381.03 566.67,381.40 570.00,381.80 573.33,382.21 576.67,382.64 580.00,383.07 583.33,383.48 586.67,383.87 590.00,384.23 593.33,384.56 596.67,384.84 600.00,385.09 603.33,385.29 606.67,385.46 610.00,385.60 613.33,385.70 616.67,385.79 620.00,385.85 623.33,385.89 626.67,385.93 630.00,385.95 633.33,385.97 636.67,385.98 640.00,385.99 643.33,385.99 646.67,385.99 650.00,386.00 653.33,386.00 656.67,386.00 660.00,386.00 663.33,386.00 666.67,386.00 670.00,386.00 673.33,386.00 676.67,386.00 680.00,386.00 683.33,386.00 686.67,386.00 690.00,386.00 693.33,386.00 696.67,386.00 700.00,386.00 703.33,386.00 706.67,386.00 710.00,386.00 713.33,386.00 716.67,386.00 720.00,386.00 723.33,386.00 726.67,386.00 730.00,386.00 733.33,386.00 736.67,386.00 740.00,386.00 743.33,386.00 746.67,386.00 750.00,386.00 753.33,386.00 756.67,386 760.00,386 763.33,386 766.67,386 770.00,386 773.33,386 776.67,386 780.00,386 783.33,386 786.67,386 790.00,386" fill="none" stroke="#5b6770" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-> <line x1="70" y1="386" x2="790" y2="386" stroke="#aaa" stroke-width="1"/>
-> <line x1="138.74" y1="386" x2="138.74" y2="391" stroke="#aaa" stroke-width="1"/>
-> <text x="138.74" y="404" text-anchor="middle" fill="#777" font-size="11">-1σ</text>
-> <line x1="306.63" y1="386" x2="306.63" y2="391" stroke="#aaa" stroke-width="1"/>
-> <text x="306.63" y="404" text-anchor="middle" fill="#777" font-size="11">1σ</text>
-> <line x1="390.58" y1="386" x2="390.58" y2="391" stroke="#aaa" stroke-width="1"/>
-> <text x="390.58" y="404" text-anchor="middle" fill="#777" font-size="11">2σ</text>
-> <line x1="474.52" y1="386" x2="474.52" y2="391" stroke="#aaa" stroke-width="1"/>
-> <text x="474.52" y="404" text-anchor="middle" fill="#777" font-size="11">3σ</text>
-> <line x1="558.47" y1="386" x2="558.47" y2="391" stroke="#aaa" stroke-width="1"/>
-> <text x="558.47" y="404" text-anchor="middle" fill="#777" font-size="11">4σ</text>
-> <line x1="642.41" y1="386" x2="642.41" y2="391" stroke="#aaa" stroke-width="1"/>
-> <text x="642.41" y="404" text-anchor="middle" fill="#777" font-size="11">5σ</text>
-> <line x1="726.36" y1="386" x2="726.36" y2="391" stroke="#aaa" stroke-width="1"/>
-> <text x="726.36" y="404" text-anchor="middle" fill="#777" font-size="11">6σ</text>
-> <text x="222.69" y="404" text-anchor="middle" fill="#999" font-size="11">average</text>
-> <text x="222.69" y="418" text-anchor="middle" fill="#bbb" font-size="10">0.30</text>
-> <line x1="508.06" y1="386" x2="508.06" y2="50" stroke="#3a86c8" stroke-width="1"/>
-> <circle cx="508.06" cy="386" r="3" fill="#3a86c8"/>
-> <text x="508.06" y="46" text-anchor="middle" fill="#3a86c8" font-size="11">Mbappe 3.4σ</text>
-> <line x1="521.84" y1="386" x2="521.84" y2="65" stroke="#3a86c8" stroke-width="1"/>
-> <circle cx="521.84" cy="386" r="3" fill="#3a86c8"/>
-> <text x="521.84" y="61" text-anchor="middle" fill="#3a86c8" font-size="11">Lewandowski 3.6σ</text>
-> <line x1="567.76" y1="386" x2="567.76" y2="80" stroke="#3a86c8" stroke-width="1"/>
-> <circle cx="567.76" cy="386" r="3" fill="#3a86c8"/>
-> <text x="567.76" y="76" text-anchor="middle" fill="#3a86c8" font-size="11">Haaland 4.1σ</text>
-> <line x1="590.71" y1="386" x2="590.71" y2="50" stroke="#3a86c8" stroke-width="1"/>
-> <circle cx="590.71" cy="386" r="3" fill="#3a86c8"/>
-> <text x="590.71" y="46" text-anchor="middle" fill="#3a86c8" font-size="11">Ronaldo 4.4σ</text>
-> <line x1="751.43" y1="386" x2="751.43" y2="50" stroke="#ff2e88" stroke-width="1.80"/>
-> <circle cx="751.43" cy="386" r="6" fill="#ff2e88"/>
-> <text x="751.43" y="46" text-anchor="end" fill="#ff2e88" font-size="13">Messi 6.3σ</text>
-> </svg>
 
 ---
 
@@ -1429,35 +1039,30 @@ cells are shaded along a 6-stop cold→hot gradient (blue / bright blue
 `aesFill` every cell takes the layer's default color.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-coords =
-    [ (fromIntegral x, fromIntegral y,
-       sin (fromIntegral x / 2) + cos (fromIntegral y / 2))
-    | x <- [0..4 :: Int], y <- [0..4 :: Int]
-    ]
-df =
-    fromColumns
-        [ ("x", ColNum [x | (x, _, _) <- coords])
-        , ("y", ColNum [y | (_, y, _) <- coords])
-        , ("z", ColNum [z | (_, _, z) <- coords])
+heatmap = 
+  let
+    coords =
+        [ (fromIntegral x, fromIntegral y,
+           sin (fromIntegral x / 2) + cos (fromIntegral y / 2))
+        | x <- [0..4 :: Int], y <- [0..4 :: Int]
         ]
-layer =
-    (defLayer GeomTile)
-        { layerMapping =
-            emptyMapping
-                { aesX    = Just (ColumnRef "x")
-                , aesY    = Just (ColumnRef "y")
-                , aesFill = Just (ColumnRef "z")
-                }
-        , layerStat = StatIdentity
-        }
-chart =
+    df =
+        fromColumns
+            [ ("x", ColNum [x | (x, _, _) <- coords])
+            , ("y", ColNum [y | (_, y, _) <- coords])
+            , ("z", ColNum [z | (_, _, z) <- coords])
+            ]
+    layer =
+        (defLayer GeomTile)
+            { layerMapping =
+                emptyMapping
+                    { aesX    = Just (ColumnRef "x")
+                    , aesY    = Just (ColumnRef "y")
+                    , aesFill = Just (ColumnRef "z")
+                    }
+            , layerStat = StatIdentity
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -1465,10 +1070,10 @@ chart =
         , chartSize = SizeChars 48 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw heatmap
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256" width="480" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="228.20" x2="460" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -1515,48 +1120,42 @@ Two layers: `GeomTile` underneath, `GeomText` on top reading
 `aesLabel` for the cell label.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text as Text
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-coords =
-    [ (fromIntegral x, fromIntegral y,
-       sin (fromIntegral x / 2) + cos (fromIntegral y / 2))
-    | x <- [0..4 :: Int], y <- [0..4 :: Int]
-    ]
-labels = [Text.pack (show (round (z * 10) :: Int)) | (_, _, z) <- coords]
-df =
-    fromColumns
-        [ ("x",     ColNum [x | (x, _, _) <- coords])
-        , ("y",     ColNum [y | (_, y, _) <- coords])
-        , ("z",     ColNum [z | (_, _, z) <- coords])
-        , ("label", ColCat labels)
+annHeatmap = 
+  let 
+    coords =
+        [ (fromIntegral x, fromIntegral y,
+           sin (fromIntegral x / 2) + cos (fromIntegral y / 2))
+        | x <- [0..4 :: Int], y <- [0..4 :: Int]
         ]
-tile =
-    (defLayer GeomTile)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                , aesFill = Just (ColumnRef "z")
-                }
-        , layerStat = StatIdentity
-        }
-label =
-    (defLayer GeomText)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                , aesLabel = Just (ColumnRef "label")
-                }
-        , layerStat = StatIdentity
-        }
-chart =
+    labels = [Text.pack (show (round (z * 10) :: Int)) | (_, _, z) <- coords]
+    df =
+        fromColumns
+            [ ("x",     ColNum [x | (x, _, _) <- coords])
+            , ("y",     ColNum [y | (_, y, _) <- coords])
+            , ("z",     ColNum [z | (_, _, z) <- coords])
+            , ("label", ColCat labels)
+            ]
+    tile =
+        (defLayer GeomTile)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    , aesFill = Just (ColumnRef "z")
+                    }
+            , layerStat = StatIdentity
+            }
+    label =
+        (defLayer GeomText)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    , aesLabel = Just (ColumnRef "label")
+                    }
+            , layerStat = StatIdentity
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [tile, label]
@@ -1564,10 +1163,10 @@ chart =
         , chartSize = SizeChars 48 16
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw annHeatmap
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256" width="480" height="256" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="228.20" x2="460" y2="228.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -1639,26 +1238,21 @@ A funnel is a horizontal bar chart with monotonically decreasing
 values.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = ["Visited", "Signed up", "Confirmed", "Active", "Paid"]
-ys = [1000, 720, 480, 220, 120] :: [Double]
-df = fromColumns [("stage", ColCat xs), ("count", ColNum ys)]
-layer =
-    (defLayer GeomBar)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "stage")
-                , aesY = Just (ColumnRef "count")
-                }
-        , layerStat = StatIdentity
-        }
-chart =
+funnel =
+  let 
+    xs = ["Visited", "Signed up", "Confirmed", "Active", "Paid"]
+    ys = [1000, 720, 480, 220, 120] :: [Double]
+    df = fromColumns [("stage", ColCat xs), ("count", ColNum ys)]
+    layer =
+        (defLayer GeomBar)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "stage")
+                    , aesY = Just (ColumnRef "count")
+                    }
+            , layerStat = StatIdentity
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -1667,10 +1261,10 @@ chart =
         , chartSize = SizeChars 60 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw funnel
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 224" width="600" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="71.40" y1="196.20" x2="480" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -1701,32 +1295,27 @@ Each bar sits on a manually-supplied `__ybase`. Negative deltas
 (yend < ystart) render correctly — the rect uses the absolute span.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = ["Start", "Q1", "Q2", "Q3", "Refund", "Net"]
-ystart = [0, 100, 130, 180, 175, 0]     :: [Double]
-yend = [100, 130, 180, 175, 195, 195] :: [Double]
-df =
-    fromColumns
-        [ ("x",       ColCat xs)
-        , ("y",       ColNum yend)
-        , ("__ybase", ColNum ystart)
-        ]
-layer =
-    (defLayer GeomBar)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                }
-        , layerStat = StatIdentity
-        }
-chart =
+waterfall = 
+  let
+    xs = ["Start", "Q1", "Q2", "Q3", "Refund", "Net"]
+    ystart = [0, 100, 130, 180, 175, 0]     :: [Double]
+    yend = [100, 130, 180, 175, 195, 195] :: [Double]
+    df =
+        fromColumns
+            [ ("x",       ColCat xs)
+            , ("y",       ColNum yend)
+            , ("__ybase", ColNum ystart)
+            ]
+    layer =
+        (defLayer GeomBar)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    }
+            , layerStat = StatIdentity
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -1734,10 +1323,10 @@ chart =
         , chartSize = SizeChars 60 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw waterfall
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 224" width="600" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="480" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -1771,33 +1360,28 @@ angle (0..2π) and the other onto a radius. Useful for cyclic data and
 rose plots.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-nSteps = 32 :: Int
-pts =
-    [ (theta, abs (sin (2 * theta)))
-    | i <- [0..nSteps]
-    , let theta = (fromIntegral i / fromIntegral nSteps) * 2 * pi
-    ]
-df =
-    fromColumns
-        [ ("theta", ColNum [t | (t, _) <- pts])
-        , ("r",     ColNum [r | (_, r) <- pts])
+polar = 
+  let
+    nSteps = 32 :: Int
+    pts =
+        [ (theta, abs (sin (2 * theta)))
+        | i <- [0..nSteps]
+        , let theta = (fromIntegral i / fromIntegral nSteps) * 2 * pi
         ]
-layer =
-    (defLayer GeomLine)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "theta")
-                , aesY = Just (ColumnRef "r")
-                }
-        }
-chart =
+    df =
+        fromColumns
+            [ ("theta", ColNum [t | (t, _) <- pts])
+            , ("r",     ColNum [r | (_, r) <- pts])
+           ]
+    layer =
+        (defLayer GeomLine)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "theta")
+                    , aesY = Just (ColumnRef "r")
+                    }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -1806,10 +1390,10 @@ chart =
         , chartSize = SizeChars 40 20
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw polar
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320" width="400" height="320" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <polyline points="172.61,163.10 172.59,163.60 172.52,164.10 172.39,164.58 172.22,165.06 172.01,165.51 171.75,165.94 171.45,166.34 171.12,166.72 170.74,167.05 170.34,167.35 169.91,167.61 169.46,167.82 168.98,167.99 168.50,168.12 168.00,168.19 167.50,168.21 167.00,168.19 166.50,168.12 166.02,167.99 165.54,167.82 165.09,167.61 164.66,167.35 164.26,167.05 163.88,166.72 163.55,166.34 163.25,165.94 162.99,165.51 162.78,165.06 162.61,164.58 162.48,164.10 162.41,163.60 162.39,163.10 162.41,162.60 162.48,162.10 162.61,161.62 162.78,161.14 162.99,160.69 163.25,160.26 163.55,159.86 163.88,159.48 164.26,159.15 164.66,158.85 165.09,158.59 165.54,158.38 166.02,158.21 166.50,158.08 167.00,158.01 167.50,157.99 168.00,158.01 168.50,158.08 168.98,158.21 169.46,158.38 169.91,158.59 170.34,158.85 170.74,159.15 171.12,159.48 171.45,159.86 171.75,160.26 172.01,160.69 172.22,161.14 172.39,161.62 172.52,162.10 172.59,162.60 172.61,163.10" fill="none" stroke="#bdc3c7" stroke-width="0.50" stroke-linejoin="round" stroke-linecap="round"/>
@@ -1840,28 +1424,23 @@ Text.IO.putStrLn (renderChartSvg chart)
 Split a chart into a grid of panels by a categorical column.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-df =
-    fromColumns
-        [ ("x",      ColNum  [0,1,2,3, 0,1,2,3, 0,1,2,3])
-        , ("y",      ColNum  [1,4,9,16, 0,2,4,6, 5,4,3,2])
-        , ("series", ColCat  (replicate 4 "A" <> replicate 4 "B" <> replicate 4 "C"))
-        ]
-layer =
-    (defLayer GeomPoint)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                }
-        }
-chart =
+facet = 
+  let
+    df =
+        fromColumns
+            [ ("x",      ColNum  [0,1,2,3, 0,1,2,3, 0,1,2,3])
+            , ("y",      ColNum  [1,4,9,16, 0,2,4,6, 5,4,3,2])
+            , ("series", ColCat  (replicate 4 "A" <> replicate 4 "B" <> replicate 4 "C"))
+            ]
+    layer =
+        (defLayer GeomPoint)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -1870,10 +1449,10 @@ chart =
         , chartSize = SizeChars 70 18
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw facet
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 288" width="700" height="288" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="60" y1="246.20" x2="225" y2="246.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -1934,25 +1513,21 @@ Text.IO.putStrLn (renderChartSvg chart)
 default produces "nice" integer-power breaks (1, 10, 100, …).
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
+logYScatter =
+  let 
 
-xs = [1..6] :: [Double]
-ys = [3, 30, 80, 200, 700, 2100] :: [Double]
-df = fromColumns [("x", ColNum xs), ("y", ColNum ys)]
-layer =
-    (defLayer GeomPoint)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                }
-        }
-chart =
+    xs = [1..6] :: [Double]
+    ys = [3, 30, 80, 200, 700, 2100] :: [Double]
+    df = fromColumns [("x", ColNum xs), ("y", ColNum ys)]
+    layer =
+        (defLayer GeomPoint)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [layer]
@@ -1961,10 +1536,10 @@ chart =
         , chartSize = SizeChars 50 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw logYScatter
 ```
 
-> <!-- scripths:mime text/plain -->
+> <!-- scripths:mime image/svg+xml -->
 > <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 224" width="500" height="224" font-family="system-ui, -apple-system, sans-serif">
 > <rect width="100%" height="100%" fill="white"/>
 > <line x1="55" y1="196.20" x2="380" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
@@ -2003,46 +1578,40 @@ line tracking a smoothed estimate (moving average, target, etc.).
 Both layers read from the same data frame.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Color (Color (..))
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
-sales = [12, 18, 15, 24, 20, 28] :: [Double]
-movavg = [12, 15, 16.5, 19.5, 22, 24] :: [Double]
-df =
-    fromColumns
-        [ ("month", ColCat months)
-        , ("sales", ColNum sales)
-        , ("avg",   ColNum movavg)
-        ]
-bars =
-    (defLayer GeomBar)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "month")
-                , aesY = Just (ColumnRef "sales")
-                }
-        , layerStat = StatIdentity
-        }
-trend =
-    (defLayer GeomLine)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "month")
-                , aesY = Just (ColumnRef "avg")
-                }
-        , layerAesDef =
-            emptyAesDefaults
-                { defColor = Just (NamedColor BrightRed)
-                , defLineWidth = Just 2.5
-                }
-        }
-chart =
+trendBar =
+  let 
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
+    sales = [12, 18, 15, 24, 20, 28] :: [Double]
+    movavg = [12, 15, 16.5, 19.5, 22, 24] :: [Double]
+    df =
+        fromColumns
+            [ ("month", ColCat months)
+            , ("sales", ColNum sales)
+            , ("avg",   ColNum movavg)
+            ]
+    bars =
+        (defLayer GeomBar)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "month")
+                    , aesY = Just (ColumnRef "sales")
+                    }
+            , layerStat = StatIdentity
+            }
+    trend =
+        (defLayer GeomLine)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "month")
+                    , aesY = Just (ColumnRef "avg")
+                    }
+            , layerAesDef =
+                emptyAesDefaults
+                    { defColor = Just (NamedColor BrightRed)
+                    , defLineWidth = Just 2.5
+                    }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [bars, trend]
@@ -2050,36 +1619,8 @@ chart =
         , chartSize = SizeChars 60 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw trendBar
 ```
-
-> <!-- scripths:mime text/plain -->
-> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 224" width="600" height="224" font-family="system-ui, -apple-system, sans-serif">
-> <rect width="100%" height="100%" fill="white"/>
-> <line x1="55" y1="196.20" x2="480" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
-> <line x1="55" y1="34" x2="55" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
-> <text x="100.96" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">Jan</text>
-> <text x="167.58" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">Feb</text>
-> <text x="234.19" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">Mar</text>
-> <text x="300.81" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">Apr</text>
-> <text x="367.42" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">May</text>
-> <text x="434.04" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">Jun</text>
-> <text x="49" y="192.49" text-anchor="end" fill="#7f8c8d" font-size="11">0.0</text>
-> <text x="49" y="139.83" text-anchor="end" fill="#7f8c8d" font-size="11">10.0</text>
-> <text x="49" y="87.17" text-anchor="end" fill="#7f8c8d" font-size="11">20.0</text>
-> <rect x="74.32" y="125.63" width="53.29" height="63.19" fill="#3498db"/>
-> <rect x="140.93" y="94.04" width="53.29" height="94.79" fill="#3498db"/>
-> <rect x="207.55" y="109.83" width="53.29" height="78.99" fill="#3498db"/>
-> <rect x="274.16" y="62.44" width="53.29" height="126.39" fill="#3498db"/>
-> <rect x="340.78" y="83.50" width="53.29" height="105.32" fill="#3498db"/>
-> <rect x="407.39" y="41.37" width="53.29" height="147.45" fill="#3498db"/>
-> <polyline points="100.96,125.63 167.58,109.83 234.19,101.93 300.81,86.14 367.42,72.97 434.04,62.44" fill="none" stroke="#e74c3c" stroke-width="2.50" stroke-linejoin="round" stroke-linecap="round"/>
-> <text x="267.50" y="26" text-anchor="middle" fill="#7f8c8d" font-size="14">Monthly sales + trend</text>
-> <rect x="495" y="39" width="12" height="12" fill="#3498db"/>
-> <text x="511" y="49" text-anchor="start" fill="#7f8c8d" font-size="11">series 0</text>
-> <rect x="495" y="56" width="12" height="12" fill="#9b59b6"/>
-> <text x="511" y="66" text-anchor="start" fill="#7f8c8d" font-size="11">series 1</text>
-> </svg>
 
 ### Scatter + radius circle
 
@@ -2091,95 +1632,56 @@ supplies its own one-row frame via `layerData`, and `defSize` /
 puck instead of the default 3-pixel dot.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Color (Color (..))
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-pts =
-    [ (0.2, 0.5), (0.8, 1.2), (-0.5, 0.3), (1.1, -0.2)
-    , (1.8, 0.7), (-0.3, -0.6), (2.2, 1.5), (1.5, -1.1)
-    , (0.1, 2.1), (2.5, 0.3), (-1.0, 1.0), (0.7, -0.4)
-    ] :: [(Double, Double)]
-points =
-    fromColumns
-        [ ("lon", ColNum [x | (x, _) <- pts])
-        , ("lat", ColNum [y | (_, y) <- pts])
-        ]
-poi =
-    fromColumns
-        [ ("lon", ColNum [0.5])
-        , ("lat", ColNum [0.5])
-        ]
-radius =
-    (defLayer GeomPoint)
-        { layerData = Just poi
-        , layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "lon")
-                , aesY = Just (ColumnRef "lat")
-                }
-        , layerAesDef =
-            emptyAesDefaults
-                { defColor = Just (NamedColor BrightCyan)
-                , defSize  = Just 60      -- screen-px radius
-                , defAlpha = Just 0.25
-                }
-        }
-scatter =
-    (defLayer GeomPoint)
-        { layerData = Just points
-        , layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "lon")
-                , aesY = Just (ColumnRef "lat")
-                }
-        }
-chart =
+geoRadius = 
+  let
+    pts =
+        [ (0.2, 0.5), (0.8, 1.2), (-0.5, 0.3), (1.1, -0.2)
+        , (1.8, 0.7), (-0.3, -0.6), (2.2, 1.5), (1.5, -1.1)
+        , (0.1, 2.1), (2.5, 0.3), (-1.0, 1.0), (0.7, -0.4)
+        ] :: [(Double, Double)]
+    points =
+        fromColumns
+            [ ("lon", ColNum [x | (x, _) <- pts])
+            , ("lat", ColNum [y | (_, y) <- pts])
+            ]
+    poi =
+        fromColumns
+            [ ("lon", ColNum [0.5])
+            , ("lat", ColNum [0.5])
+            ]
+    radius =
+        (defLayer GeomPoint)
+            { layerData = Just poi
+            , layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "lon")
+                    , aesY = Just (ColumnRef "lat")
+                    }
+            , layerAesDef =
+                emptyAesDefaults
+                    { defColor = Just (NamedColor BrightCyan)
+                    , defSize  = Just 60      -- screen-px radius
+                    , defAlpha = Just 0.25
+                    }
+            }
+    scatter =
+        (defLayer GeomPoint)
+            { layerData = Just points
+            , layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "lon")
+                    , aesY = Just (ColumnRef "lat")
+                    }
+            }
+  in
     emptyChart
         { chartLayers = [radius, scatter]   -- radius first → points draw on top
         , chartTitle = Just "Points near POI"
         , chartSize = SizeChars 50 18
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw geoRadius
 ```
-
-> <!-- scripths:mime text/plain -->
-> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 288" width="500" height="288" font-family="system-ui, -apple-system, sans-serif">
-> <rect width="100%" height="100%" fill="white"/>
-> <line x1="55" y1="260.20" x2="380" y2="260.20" stroke="#ecf0f1" stroke-width="1"/>
-> <line x1="55" y1="34" x2="55" y2="260.20" stroke="#ecf0f1" stroke-width="1"/>
-> <text x="69.77" y="275.20" text-anchor="middle" fill="#7f8c8d" font-size="11">-1.0</text>
-> <text x="154.19" y="275.20" text-anchor="middle" fill="#7f8c8d" font-size="11">0.0</text>
-> <text x="238.60" y="275.20" text-anchor="middle" fill="#7f8c8d" font-size="11">1.0</text>
-> <text x="323.02" y="275.20" text-anchor="middle" fill="#7f8c8d" font-size="11">2.0</text>
-> <text x="49" y="247.16" text-anchor="end" fill="#7f8c8d" font-size="11">-1.0</text>
-> <text x="49" y="182.90" text-anchor="end" fill="#7f8c8d" font-size="11">0.0</text>
-> <text x="49" y="118.64" text-anchor="end" fill="#7f8c8d" font-size="11">1.0</text>
-> <text x="49" y="54.37" text-anchor="end" fill="#7f8c8d" font-size="11">2.0</text>
-> <circle cx="196.40" cy="147.10" r="60" fill="#1abc9c" fill-opacity="0.25"/>
-> <circle cx="171.07" cy="147.10" r="3" fill="#9b59b6"/>
-> <circle cx="221.72" cy="102.12" r="3" fill="#9b59b6"/>
-> <circle cx="111.98" cy="159.95" r="3" fill="#9b59b6"/>
-> <circle cx="247.05" cy="192.08" r="3" fill="#9b59b6"/>
-> <circle cx="306.14" cy="134.25" r="3" fill="#9b59b6"/>
-> <circle cx="128.86" cy="217.79" r="3" fill="#9b59b6"/>
-> <circle cx="339.90" cy="82.84" r="3" fill="#9b59b6"/>
-> <circle cx="280.81" cy="249.92" r="3" fill="#9b59b6"/>
-> <circle cx="162.63" cy="44.28" r="3" fill="#9b59b6"/>
-> <circle cx="365.23" cy="159.95" r="3" fill="#9b59b6"/>
-> <circle cx="69.77" cy="114.97" r="3" fill="#9b59b6"/>
-> <circle cx="213.28" cy="204.94" r="3" fill="#9b59b6"/>
-> <text x="217.50" y="26" text-anchor="middle" fill="#7f8c8d" font-size="14">Points near POI</text>
-> <rect x="395" y="39" width="12" height="12" fill="#3498db"/>
-> <text x="411" y="49" text-anchor="start" fill="#7f8c8d" font-size="11">series 0</text>
-> <rect x="395" y="56" width="12" height="12" fill="#9b59b6"/>
-> <text x="411" y="66" text-anchor="start" fill="#7f8c8d" font-size="11">series 1</text>
-> </svg>
 
 > The radius is in screen pixels, not data units — granite doesn't
 > yet have a "data-unit circle" primitive. For most overlays that's
@@ -2193,35 +1695,29 @@ Scatter shows the raw points; a `GeomLine` layer with
 regression and draws the fitted line on top.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Color (Color (..))
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] :: [Double]
-noise = [0.3, -0.5, 0.7, -0.2, 0.4, -0.6, 0.1, 0.3, -0.4, 0.5]
-ys = [2 * x + 1 + n | (x, n) <- zip xs noise]
-df = fromColumns [("x", ColNum xs), ("y", ColNum ys)]
-m =
-    emptyMapping
-        { aesX = Just (ColumnRef "x")
-        , aesY = Just (ColumnRef "y")
-        }
-points = (defLayer GeomPoint){ layerMapping = m }
-fit =
-    (defLayer GeomLine)
-        { layerMapping = m
-        , layerStat = StatSmooth SmoothLm
-        , layerAesDef =
-            emptyAesDefaults
-                { defColor = Just (NamedColor BrightRed)
-                , defLineWidth = Just 2
-                }
-        }
-chart =
+bestFit =
+  let
+    xs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] :: [Double]
+    noise = [0.3, -0.5, 0.7, -0.2, 0.4, -0.6, 0.1, 0.3, -0.4, 0.5]
+    ys = [2 * x + 1 + n | (x, n) <- zip xs noise]
+    df = fromColumns [("x", ColNum xs), ("y", ColNum ys)]
+    m =
+        emptyMapping
+            { aesX = Just (ColumnRef "x")
+            , aesY = Just (ColumnRef "y")
+            }
+    points = (defLayer GeomPoint){ layerMapping = m }
+    fit =
+        (defLayer GeomLine)
+            { layerMapping = m
+            , layerStat = StatSmooth SmoothLm
+            , layerAesDef =
+                emptyAesDefaults
+                    { defColor = Just (NamedColor BrightRed)
+                    , defLineWidth = Just 2
+                    }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [points, fit]
@@ -2229,38 +1725,8 @@ chart =
         , chartSize = SizeChars 50 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw bestFit
 ```
-
-> <!-- scripths:mime text/plain -->
-> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 224" width="500" height="224" font-family="system-ui, -apple-system, sans-serif">
-> <rect width="100%" height="100%" fill="white"/>
-> <line x1="55" y1="196.20" x2="380" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
-> <line x1="55" y1="34" x2="55" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
-> <text x="69.77" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">0.0</text>
-> <text x="135.43" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">2.0</text>
-> <text x="201.09" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">4.0</text>
-> <text x="266.74" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">6.0</text>
-> <text x="332.40" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">8.0</text>
-> <text x="49" y="120.96" text-anchor="end" fill="#7f8c8d" font-size="11">10.0</text>
-> <text x="49" y="41.04" text-anchor="end" fill="#7f8c8d" font-size="11">20.0</text>
-> <circle cx="69.77" cy="186.82" r="3" fill="#3498db"/>
-> <circle cx="102.60" cy="177.23" r="3" fill="#3498db"/>
-> <circle cx="135.43" cy="151.66" r="3" fill="#3498db"/>
-> <circle cx="168.26" cy="142.87" r="3" fill="#3498db"/>
-> <circle cx="201.09" cy="122.09" r="3" fill="#3498db"/>
-> <circle cx="233.91" cy="114.10" r="3" fill="#3498db"/>
-> <circle cx="266.74" cy="92.52" r="3" fill="#3498db"/>
-> <circle cx="299.57" cy="74.94" r="3" fill="#3498db"/>
-> <circle cx="332.40" cy="64.55" r="3" fill="#3498db"/>
-> <circle cx="365.23" cy="41.37" r="3" fill="#3498db"/>
-> <polyline points="69.77,188.83 102.60,172.82 135.43,156.82 168.26,140.82 201.09,124.82 233.91,108.81 266.74,92.81 299.57,76.81 332.40,60.80 365.23,44.80" fill="none" stroke="#e74c3c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-> <text x="217.50" y="26" text-anchor="middle" fill="#7f8c8d" font-size="14">Scatter + OLS fit</text>
-> <rect x="395" y="39" width="12" height="12" fill="#3498db"/>
-> <text x="411" y="49" text-anchor="start" fill="#7f8c8d" font-size="11">series 0</text>
-> <rect x="395" y="56" width="12" height="12" fill="#9b59b6"/>
-> <text x="411" y="66" text-anchor="start" fill="#7f8c8d" font-size="11">series 1</text>
-> </svg>
 
 `SmoothLoess` and `SmoothMovingAvg` work the same way — just swap
 the `SmoothMethod` argument.
@@ -2271,53 +1737,47 @@ A central estimate with a translucent ±band around it. The ribbon
 layer reads `aesYmin` / `aesYmax`; the line reads `aesY`.
 
 ```haskell
--- cabal: build-depends: granite, text
--- cabal: default-extensions: OverloadedStrings
-import qualified Data.Text.IO as Text.IO
-import Granite.Color (Color (..))
-import Granite.Data.Frame
-import Granite.Render.Pipeline (renderChartSvg)
-import Granite.Spec
-
-xs = [0, 0.5 .. 6.0] :: [Double]
-ys = map sin xs
-los = map (\x -> sin x - 0.3) xs
-his = map (\x -> sin x + 0.3) xs
-df =
-    fromColumns
-        [ ("x",  ColNum xs)
-        , ("y",  ColNum ys)
-        , ("lo", ColNum los)
-        , ("hi", ColNum his)
-        ]
-ribbon =
-    (defLayer GeomRibbon)
-        { layerMapping =
-            emptyMapping
-                { aesX    = Just (ColumnRef "x")
-                , aesYmin = Just (ColumnRef "lo")
-                , aesYmax = Just (ColumnRef "hi")
+lineRibbon = 
+  let
+    xs = [0, 0.5 .. 6.0] :: [Double]
+    ys = map sin xs
+    los = map (\x -> sin x - 0.3) xs
+    his = map (\x -> sin x + 0.3) xs
+    df =
+        fromColumns
+            [ ("x",  ColNum xs)
+            , ("y",  ColNum ys)
+            , ("lo", ColNum los)
+            , ("hi", ColNum his)
+            ]
+    ribbon =
+        (defLayer GeomRibbon)
+            { layerMapping =
+                emptyMapping
+                    { aesX    = Just (ColumnRef "x")
+                    , aesYmin = Just (ColumnRef "lo")
+                    , aesYmax = Just (ColumnRef "hi")
                 }
-        , layerAesDef =
-            emptyAesDefaults
-                { defColor = Just (NamedColor BrightCyan)
-                , defAlpha = Just 0.3
-                }
-        }
-line =
-    (defLayer GeomLine)
-        { layerMapping =
-            emptyMapping
-                { aesX = Just (ColumnRef "x")
-                , aesY = Just (ColumnRef "y")
-                }
-        , layerAesDef =
-            emptyAesDefaults
-                { defColor = Just (NamedColor BrightBlue)
-                , defLineWidth = Just 2
-                }
-        }
-chart =
+            , layerAesDef =
+                emptyAesDefaults
+                    { defColor = Just (NamedColor BrightCyan)
+                    , defAlpha = Just 0.3
+                    }
+            }
+    line =
+        (defLayer GeomLine)
+            { layerMapping =
+                emptyMapping
+                    { aesX = Just (ColumnRef "x")
+                    , aesY = Just (ColumnRef "y")
+                    }
+            , layerAesDef =
+                emptyAesDefaults
+                    { defColor = Just (NamedColor BrightBlue)
+                    , defLineWidth = Just 2
+                    }
+            }
+  in
     emptyChart
         { chartData = df
         , chartLayers = [ribbon, line]    -- ribbon first → line on top
@@ -2325,29 +1785,8 @@ chart =
         , chartSize = SizeChars 56 14
         }
 
-Text.IO.putStrLn (renderChartSvg chart)
+draw lineRibbon
 ```
-
-> <!-- scripths:mime text/plain -->
-> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 224" width="560" height="224" font-family="system-ui, -apple-system, sans-serif">
-> <rect width="100%" height="100%" fill="white"/>
-> <line x1="55" y1="196.20" x2="440" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
-> <line x1="55" y1="34" x2="55" y2="196.20" stroke="#ecf0f1" stroke-width="1"/>
-> <text x="72.50" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">0.0</text>
-> <text x="189.17" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">2.0</text>
-> <text x="305.83" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">4.0</text>
-> <text x="422.50" y="211.20" text-anchor="middle" fill="#7f8c8d" font-size="11">6.0</text>
-> <text x="49" y="176.60" text-anchor="end" fill="#7f8c8d" font-size="11">-1.0</text>
-> <text x="49" y="119.34" text-anchor="end" fill="#7f8c8d" font-size="11">0.0</text>
-> <text x="49" y="62.07" text-anchor="end" fill="#7f8c8d" font-size="11">1.0</text>
-> <polygon points="72.50,98.49 101.67,71.04 130.83,50.31 160.00,41.37 189.17,46.42 218.33,64.22 247.50,90.41 276.67,118.58 305.83,141.83 335.00,154.47 364.17,153.40 393.33,138.89 422.50,114.49 422.50,148.85 393.33,173.25 364.17,187.76 335.00,188.83 305.83,176.19 276.67,152.94 247.50,124.77 218.33,98.58 189.17,80.78 160.00,75.73 130.83,84.67 101.67,105.40 72.50,132.85" fill="#1abc9c" stroke="#1abc9c" stroke-width="1" fill-opacity="0.40"/>
-> <polyline points="72.50,115.67 101.67,88.22 130.83,67.49 160.00,58.55 189.17,63.60 218.33,81.40 247.50,107.59 276.67,135.76 305.83,159.01 335.00,171.65 364.17,170.58 393.33,156.07 422.50,131.67" fill="none" stroke="#3498db" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-> <text x="247.50" y="26" text-anchor="middle" fill="#7f8c8d" font-size="14">sin(x) +/- 0.3 band</text>
-> <rect x="455" y="39" width="12" height="12" fill="#3498db"/>
-> <text x="471" y="49" text-anchor="start" fill="#7f8c8d" font-size="11">series 0</text>
-> <rect x="455" y="56" width="12" height="12" fill="#9b59b6"/>
-> <text x="471" y="66" text-anchor="start" fill="#7f8c8d" font-size="11">series 1</text>
-> </svg>
 
 ---
 
